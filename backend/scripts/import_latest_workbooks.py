@@ -40,7 +40,7 @@ def read_mapped(xlsx, sheet, header, mapping):
             values = source.iloc[:,idx]
             if kind == 'VARCHAR':
                 values = values.map(lambda v: None if pd.isna(v) or not str(v).strip() else str(v).strip())
-            elif kind in ('DATE','TIMESTAMP'): values = pd.to_datetime(values, errors='coerce')
+            elif kind in ('DATE','TIMESTAMP'): values = pd.to_datetime(values, format='mixed', dayfirst=True, errors='coerce')
             else: values = pd.to_numeric(values, errors='coerce')
         columns[target] = values
     result = pd.DataFrame(columns)
@@ -77,6 +77,16 @@ def main():
                 null_dates=0
                 date_col='bill_date' if filename.startswith('secondary') else 'date' if filename.startswith(('soh','tertiary')) else None
                 if date_col: null_dates=con.execute(f'SELECT COUNT(*) FROM {quote(table)} WHERE {quote(date_col)} IS NULL').fetchone()[0]
+                if filename.startswith('tertiary'):
+                    # MONTH/FY are independent source checks against ambiguous text dates.
+                    mismatches = con.execute("""
+                        SELECT COUNT(*) FROM data
+                        WHERE lower(trim(month)) IS DISTINCT FROM lower(strftime(date, '%B'))
+                           OR try_cast(regexp_extract(FY, '([0-9]{4})', 1) AS INTEGER)
+                              IS DISTINCT FROM (CASE WHEN month(date)>=4 THEN year(date) ELSE year(date)-1 END)
+                    """).fetchone()[0]
+                    if mismatches:
+                        raise ValueError(f'{filename}: {mismatches} dates disagree with source MONTH/FY; no data was replaced')
                 if count != len(frame) or count == 0 or null_dates:
                     raise ValueError(f'{filename}: validation failed: rows {count}/{len(frame)}, null dates {null_dates}')
                 con.execute('CHECKPOINT')
