@@ -50,7 +50,7 @@ function HistoryTable({ title, metric, rows, total, growth, rangeLabel }) {
     </div>
     <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">Overall total</p><div className="mt-0.5 flex flex-wrap items-baseline gap-x-2"><p className="font-display text-3xl font-bold tracking-tight tabular-nums text-text-primary">{!isQuantity && <span>&#8377;</span>}{compactNumber(total)}</p><p className="text-xs font-medium tabular-nums text-text-muted">[{!isQuantity && <span>&#8377;</span>}{fmt.format(total || 0)}]</p></div><p className="mt-0.5 text-[11px] text-text-muted">Across {rangeLabel}</p></div><div className="pb-1 text-right"><GrowthValue value={growth} pill/><p className="mt-1 text-[10px] text-text-muted">Current FY growth</p></div></div>
     <div className="overflow-hidden rounded-lg border border-border">
-      <table className="w-full border-separate border-spacing-0 text-left text-sm">
+      <table data-export-sheet={metric === "qty" ? "Quantity history" : "Value history"} className="w-full border-separate border-spacing-0 text-left text-sm">
         <thead className="bg-base text-[10px] font-semibold uppercase tracking-wider text-text-secondary"><tr><th className="px-3 py-2.5 sm:px-4">FY</th><th className="px-3 py-2.5 text-right sm:px-4">{isQuantity ? "QTY" : "VALUE"}</th><th className="px-3 py-2.5 text-right sm:px-4">GROWTH%</th></tr></thead>
         <tbody>{rows.length ? rows.map((row, index) => <tr key={row.key} className={index % 2 ? "bg-base/40" : "bg-surface"}>
           <th scope="row" className="border-t border-border px-3 py-2.5 text-left font-medium text-text-primary sm:px-4">{row.label}</th>
@@ -117,9 +117,9 @@ function ComparisonTable({ dimension, rows, groups, totals, anchor, currentParti
   });
 
 
-  return <section className="overflow-hidden rounded-xl border border-border bg-surface">
+  return <section data-export-section="comparison" className="overflow-hidden rounded-xl border border-border bg-surface">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4"><div><h2 className="font-display font-semibold text-text-primary">{dimension} comparison</h2><p className="mt-1 text-xs text-text-muted">{rows.length.toLocaleString("en-IN")} rows | fiscal years in chronological order{sorting ? " | sorted " + (sorting.direction === "asc" ? "ascending" : "descending") : ""}</p></div><div className="relative"><Search size={15} className="absolute left-3 top-2.5 text-text-muted"/><input aria-label="Search comparison rows" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={"Search " + dimension.toLowerCase() + " rows"} className="rounded-lg border border-border bg-base py-2 pl-9 pr-3 text-sm text-text-primary"/></div></header>
-    <div className="max-h-[62vh] overflow-auto"><table className="w-full min-w-max border-separate border-spacing-0 text-right text-xs">
+    <div className="max-h-[62vh] overflow-auto"><table data-export-sheet="Comparison" className="w-full min-w-max border-separate border-spacing-0 text-right text-xs">
       <thead className="sticky top-0 z-10 bg-base text-text-secondary">
         <tr><th rowSpan="3" className={"sticky left-0 z-30 border-b border-r border-border bg-base px-4 py-3 text-left uppercase shadow-[4px_0_8px_-6px_rgba(0,0,0,0.7)] " + (dimension.toLowerCase() === "store" ? "w-72 min-w-72" : "w-48 min-w-48")}>{control(dimension, { type: "label" }, "label")}</th>{groups.map((group, index) => <th key={index} colSpan={group.cols.length} className="border-b border-border px-3 py-2 text-center">{group.type === "year" ? fyName(group.year) + (currentPartial && group.year === anchor ? " (CURRENT YTD)" : "") : "GROWTH"}</th>)}</tr>
         <tr>{groups.flatMap((group, index) => {
@@ -211,7 +211,7 @@ export default function TertiarySummary() {
 
   return <main className="space-y-5 p-5 lg:p-7">
     <header><p className="text-xs font-semibold uppercase tracking-[.18em] text-accent">Retail sell-out</p><h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Secondary Sales Summary</h1><p className="mt-1 text-sm text-text-muted">Historical secondary quantity and taxable value performance across fiscal years</p></header>
-    <SummaryDownloads targetRef={summaryRef} title="Secondary Sales Summary" dimension={display(page)} filters={filters} config={config} disabled={busy || !payload || Boolean(error)}/>
+    <SummaryDownloads key={page} ranking={page === "store_brand_rank"} targetRef={summaryRef} title="Secondary Sales Summary" dimension={display(page)} filters={filters} config={config} disabled={busy || !payload || Boolean(error)}/>
     <section ref={filterPanelRef} className="flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-3"><span className="flex items-center gap-1 self-center px-2 text-xs font-bold uppercase text-text-muted"><SlidersHorizontal size={14}/>Filters</span>{config && filterOrder.filter((f) => f === "month" || f === "fy" || config.fields[f]).map((name) => {
       const options = name === "month" ? config.months : name === "fy" ? (config.year_options || config.years).map((y) => ({ value: y, label: fyName(y) })) : (config.options[name] || []).map((v) => ({ value: v, label: v }));
       return <MultiFilter key={name} name={name} options={options} selected={(filters[name] || []).map(String)} onChange={(v) => setFilter(name, v)} open={openFilter === name} onToggle={() => setOpenFilter((current) => current === name ? null : name)} onClose={() => setOpenFilter(null)} />;
@@ -219,7 +219,7 @@ export default function TertiarySummary() {
     <nav aria-label="Summary dimensions" className="flex gap-1 overflow-x-auto border-b border-border">{pages.filter(([key]) => key === "brand" || (key === "store_brand_rank" ? config?.fields.store && config?.fields.brand : config?.fields[key])).map(([key, label]) => <button key={key} type="button" onClick={() => { setPayload(null); setPage(key); }} className={"whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold " + (page === key ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text-primary")}>{label}</button>)}</nav>
     <div ref={summaryRef} className="space-y-5">
     {page === "store_brand_rank" ? <StoreBrandRank payload={payload} busy={busy} error={error} valueLabel="Taxable value"/> : <>
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <section data-export-section="history" className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5"><div><h2 className="font-display text-base font-semibold text-text-primary">Historical Performance Consolidated</h2><p className="mt-1 text-xs text-text-muted">{anchor != null ? fyName(anchor) + (currentPartial ? " current year to date" : " selected anchor year") : "Select filters to view fiscal-year totals"}</p></div>{busy && <span role="status" className="text-xs text-text-muted">Updating performance...</span>}</div>
       {error && <p role="alert" className="border-b border-border px-4 py-3 text-sm text-negative">{error}</p>}
       <div className="grid gap-4 p-4 sm:p-5 xl:grid-cols-2"><HistoryTable title="QTY" metric="qty" rows={historicalRows} total={overallTotals.qty} growth={historicalRows[0]?.qtyGrowth} rangeLabel={overallRange}/><HistoryTable title="VALUE" metric="val" rows={historicalRows} total={overallTotals.val} growth={historicalRows[0]?.valGrowth} rangeLabel={overallRange}/></div>

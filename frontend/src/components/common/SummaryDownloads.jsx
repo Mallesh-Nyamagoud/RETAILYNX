@@ -10,7 +10,10 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export default function SummaryDownloads({ targetRef, title, dimension, filters, config, disabled }) {
+export default function SummaryDownloads({ targetRef, title, dimension, filters, config, disabled, ranking = false }) {
+  const [scope, setScope] = useState("comparison");
+  const selectedScope = ranking ? "rank" : scope;
+  const scopeLabel = selectedScope === "comparison" ? `${dimension} comparison` : selectedScope === "history" ? "Historical performance" : selectedScope === "rank" ? "Store x Brand Rank" : "Full summary";
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const filterText = Object.entries(filters).filter(([, values]) => values.length).map(([key, values]) => {
@@ -19,7 +22,8 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
   }).join("; ") || "All filters";
 
   async function download(format) {
-    const source = targetRef.current;
+    const root = targetRef.current;
+    const source = selectedScope === "comparison" || selectedScope === "history" ? root?.querySelector(`[data-export-section="${selectedScope}"]`) : root;
     if (!source || working || disabled) return;
     setWorking(format);
     setError("");
@@ -32,13 +36,15 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
       const width = Math.max(1400, source.clientWidth, ...Array.from(source.querySelectorAll("table"), table => table.scrollWidth + 100));
       host.style.width = `${width}px`;
       const heading = document.createElement("h1");
-      heading.textContent = `${title} | ${dimension}`;
+      heading.textContent = `${title} | ${scopeLabel}`;
       heading.style.cssText = "font-size:24px;font-weight:700;margin-bottom:8px";
       const context = document.createElement("p");
       const generated = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" });
       context.textContent = `${filterText} | Generated ${generated} IST`;
       context.style.cssText = "font-size:12px;margin-bottom:20px";
       const clone = source.cloneNode(true);
+      clone.style.overflow = "visible";
+      clone.style.maxHeight = "none";
       const searches = Array.from(source.querySelectorAll("input")).map(input => input.value).filter(Boolean);
       if (searches.length) context.textContent += ` | Row search: ${searches.join(", ")}`;
       clone.querySelectorAll('[role="menu"], input, svg').forEach(node => node.remove());
@@ -52,17 +58,17 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
       });
       host.append(heading, context, clone);
       document.body.append(host);
-      const filename = `${title}-${dimension}-${new Date().toISOString().slice(0, 10)}`.replace(/[^a-z0-9-]+/gi, "-");
+      const filename = `${title}-${dimension}-${selectedScope}-${new Date().toISOString().slice(0, 10)}`.replace(/[^a-z0-9-]+/gi, "-");
       if (format === "xlsx") {
         const XLSX = await import("xlsx");
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[title], [dimension], ["Filters", filterText], ["Generated (IST)", generated], ["Row search", searches.join(", ") || "None"], ["Values and contribution percentages reflect the displayed summary; totals retain their filtered-report scope."]]), "Report details");
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([[title], [dimension], ["Section", scopeLabel], ["Filters", filterText], ["Generated (IST)", generated], ["Row search", searches.join(", ") || "None"], ["Values and contribution percentages reflect the displayed summary; totals retain their filtered-report scope."]]), "Report details");
         clone.querySelectorAll("table").forEach((table, index) => {
           // Keep formatted currency, contribution percentages and multi-line rank cells intact.
           const sheet = XLSX.utils.table_to_sheet(table, { raw: true });
           sheet["!cols"] = Array.from({ length: XLSX.utils.decode_range(sheet["!ref"] || "A1").e.c + 1 }, (_, col) => ({ wch: col ? 26 : 36 }));
-          const names = ["Quantity history", "Value history", "Comparison"];
-          XLSX.utils.book_append_sheet(workbook, sheet, clone.querySelectorAll("table").length === 1 ? "Store brand rank" : names[index] || `Table ${index + 1}`);
+          const name = table.dataset.exportSheet || (selectedScope === "rank" ? "Store brand rank" : `Table ${index + 1}`);
+          XLSX.utils.book_append_sheet(workbook, sheet, name);
         });
         XLSX.writeFile(workbook, `${filename}.xlsx`);
       } else {
@@ -89,10 +95,18 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
   }
 
   return <div className="space-y-2">
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {!ranking && <label className="flex items-center gap-2 text-sm text-text-secondary">Download section
+        <select aria-label="Download section" value={scope} onChange={event => { setScope(event.target.value); setError(""); }} disabled={Boolean(working)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
+          <option value="comparison">{dimension} comparison</option>
+          <option value="history">Historical performance</option>
+          <option value="full">Full summary</option>
+        </select>
+      </label>}
       <button type="button" disabled={disabled || Boolean(working)} onClick={() => download("jpg")} className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-primary hover:bg-card-hover disabled:opacity-50"><Image size={16}/>{working === "jpg" ? "Creating JPG..." : "Download JPG"}</button>
       <button type="button" disabled={disabled || Boolean(working)} onClick={() => download("xlsx")} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Download size={16}/>{working === "xlsx" ? "Creating Excel..." : "Download Excel"}</button>
     </div>
+    <p className="text-xs text-text-muted">Exports all rows and columns in {scopeLabel.toLowerCase()}, with the current filters and sorting.</p>
     {working && <p role="status" className="text-xs text-text-muted">Preparing your summary download...</p>}
     {error && <p role="alert" className="text-sm text-negative">{error}</p>}
   </div>;
