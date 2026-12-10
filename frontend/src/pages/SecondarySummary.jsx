@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Boxes, ChevronDown, IndianRupee, Search, SlidersHorizontal } from "lucide-react";
+import SummaryDownloads from "../components/common/SummaryDownloads";
 import StoreBrandRank from "../components/analysis/StoreBrandRank";
 import { secondaryApi } from "../api/client";
 
@@ -144,6 +145,7 @@ export default function TertiarySummary() {
   const [search, setSearch] = useState("");
   const [openFilter, setOpenFilter] = useState(null);
   const filterPanelRef = useRef(null);
+  const summaryRef = useRef(null);
 
   useEffect(() => {
     if (!openFilter) return undefined;
@@ -205,15 +207,17 @@ export default function TertiarySummary() {
     });
   }
 
-  const setFilter = (key, values) => setFilters((old) => ({ ...old, [key]: values }));
+  const setFilter = (key, values) => { setBusy(true); setFilters((old) => ({ ...old, [key]: values })); };
 
   return <main className="space-y-5 p-5 lg:p-7">
     <header><p className="text-xs font-semibold uppercase tracking-[.18em] text-accent">Retail sell-out</p><h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Secondary Sales Summary</h1><p className="mt-1 text-sm text-text-muted">Historical secondary quantity and taxable value performance across fiscal years</p></header>
+    <SummaryDownloads targetRef={summaryRef} title="Secondary Sales Summary" dimension={display(page)} filters={filters} config={config} disabled={busy || !payload || Boolean(error)}/>
     <section ref={filterPanelRef} className="flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-3"><span className="flex items-center gap-1 self-center px-2 text-xs font-bold uppercase text-text-muted"><SlidersHorizontal size={14}/>Filters</span>{config && filterOrder.filter((f) => f === "month" || f === "fy" || config.fields[f]).map((name) => {
       const options = name === "month" ? config.months : name === "fy" ? (config.year_options || config.years).map((y) => ({ value: y, label: fyName(y) })) : (config.options[name] || []).map((v) => ({ value: v, label: v }));
       return <MultiFilter key={name} name={name} options={options} selected={(filters[name] || []).map(String)} onChange={(v) => setFilter(name, v)} open={openFilter === name} onToggle={() => setOpenFilter((current) => current === name ? null : name)} onClose={() => setOpenFilter(null)} />;
     })}</section>
     <nav aria-label="Summary dimensions" className="flex gap-1 overflow-x-auto border-b border-border">{pages.filter(([key]) => key === "brand" || (key === "store_brand_rank" ? config?.fields.store && config?.fields.brand : config?.fields[key])).map(([key, label]) => <button key={key} type="button" onClick={() => { setPayload(null); setPage(key); }} className={"whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold " + (page === key ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text-primary")}>{label}</button>)}</nav>
+    <div ref={summaryRef} className="space-y-5">
     {page === "store_brand_rank" ? <StoreBrandRank payload={payload} busy={busy} error={error} valueLabel="Taxable value"/> : <>
     <section className="overflow-hidden rounded-xl border border-border bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5"><div><h2 className="font-display text-base font-semibold text-text-primary">Historical Performance Consolidated</h2><p className="mt-1 text-xs text-text-muted">{anchor != null ? fyName(anchor) + (currentPartial ? " current year to date" : " selected anchor year") : "Select filters to view fiscal-year totals"}</p></div>{busy && <span role="status" className="text-xs text-text-muted">Updating performance...</span>}</div>
@@ -222,5 +226,6 @@ export default function TertiarySummary() {
     </section>
     <ComparisonTable dimension={display(page)} rows={dataRows} groups={comparisonGroups} totals={totals} anchor={anchor} currentPartial={currentPartial} search={search} setSearch={setSearch}/>
     </>}
+    </div>
   </main>;
 }
