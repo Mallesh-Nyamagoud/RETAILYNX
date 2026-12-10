@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import SummaryDownloads from "../components/common/SummaryDownloads";
 import { SlidersHorizontal } from "lucide-react";
 import { secondaryApi } from "../api/client";
 import { ErrorState, LoadingState } from "../components/common/LoadingState";
@@ -41,6 +42,7 @@ export default function SecondaryMonthwise() {
   const [filters, setFilters] = useState({});
   const [openFilter, setOpenFilter] = useState(null);
   const filterPanelRef = useRef(null);
+  const downloadRef = useRef(null);
   const [activeDimension, setActiveDimension] = useState("month");
   const [search, setSearch] = useState("");
   const configQ = useQuery({ queryKey: ["secondary-monthwise", "filter-config", filters], queryFn: () => secondaryApi.summaryConfig(filters) });
@@ -65,12 +67,16 @@ export default function SecondaryMonthwise() {
 
   return <main className="space-y-5 p-5 lg:p-7">
     <header><p className="text-xs font-semibold uppercase tracking-[.18em] text-accent">Retail sell-out</p><h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Secondary Monthwise Analysis</h1><p className="mt-1 text-sm text-text-muted">Monthly performance and historical breakdowns across quantity and taxable value</p></header>
+    <SummaryDownloads key={activeDimension} targetRef={downloadRef} title="Secondary Monthwise Analysis" dimension={availableDimensions.find(([key]) => key === activeDimension)?.[1] || display(activeDimension)} comparisonLabel={availableDimensions.find(([key]) => key === activeDimension)?.[1]} historyLabel="FY-wise KPI Summary" years={(activeDimension === "month" ? (analysisQ.data?.years || []).filter(year => year === analysisQ.data.anchor || year === analysisQ.data.anchor - 1) : (analysisQ.data?.years || []).filter(year => year <= analysisQ.data.anchor))} filters={filters} config={config} disabled={configQ.isFetching || analysisQ.isFetching || monthwiseQ.isFetching || analysisQ.isError || monthwiseQ.isError || !analysisQ.data || !monthwiseQ.data}/>
     <section ref={filterPanelRef} className="flex flex-wrap gap-2 rounded-xl border border-border bg-surface p-3"><span className="flex items-center gap-1 self-center px-2 text-xs font-bold uppercase text-text-muted"><SlidersHorizontal size={14}/>Filters</span>{configQ.isLoading ? <LoadingState rows={1}/> : configQ.isError ? <ErrorState message={configQ.error.message} onRetry={() => configQ.refetch()}/> : <>{filterNames.map((name) => <MultiFilter key={name} name={name} options={optionsFor(name)} selected={(filters[name] || []).map(String)} onChange={(values) => setFilter(name, values)} open={openFilter === name} onToggle={() => setOpenFilter((current) => current === name ? null : name)} onClose={() => setOpenFilter(null)}/>)}{Object.keys(filters).length > 0 && <button type="button" onClick={() => setFilters({})} className="px-2 text-xs font-medium text-text-muted hover:text-negative">Reset filters</button>}</>}</section>
 
+    <div ref={downloadRef} className="space-y-5">
+    <div data-export-section="history">
     {analysisQ.isLoading ? <section className="rounded-xl border border-border bg-surface p-4"><LoadingState rows={3}/></section> : analysisQ.isError ? <section className="rounded-xl border border-border bg-surface p-4"><ErrorState message={analysisQ.error.message} onRetry={() => analysisQ.refetch()}/></section> : <MonthwiseHistoryKpis payload={analysisQ.data} selectedMonths={selectedMonths} maxDate={monthwiseQ.data?.fy_context?.max_date} includeDiscount={false}/>}
 
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
-      <nav aria-label="Monthwise analysis dimensions" className="flex gap-1 overflow-x-auto border-b border-border px-2">
+    </div>
+    <section data-export-section="comparison" className="overflow-hidden rounded-xl border border-border bg-surface">
+      <nav data-export-ignore aria-label="Monthwise analysis dimensions" className="flex gap-1 overflow-x-auto border-b border-border px-2">
         {availableDimensions.map(([key, label]) => <button key={key} type="button" onClick={() => { setActiveDimension(key); setSearch(""); }} className={"whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold " + (activeDimension === key ? "border-accent text-accent" : "border-transparent text-text-muted hover:text-text-primary")}>{label}</button>)}
       </nav>
       {activeDimension === "month" ? <>
@@ -81,5 +87,6 @@ export default function SecondaryMonthwise() {
         {monthwiseQ.isLoading ? <div className="space-y-4 p-4"><LoadingState rows={1}/><LoadingState rows={8}/></div> : monthwiseQ.isError ? <div className="p-4"><ErrorState message={monthwiseQ.error.message} onRetry={() => monthwiseQ.refetch()}/></div> : <div className="p-4"><MonthwiseTable result={monthwiseQ.data} measureOptions={[{ key: "qty", label: "Quantity", unit: "qty" }, { key: "val", label: "Taxable Value", unit: "val" }]} dimensionLabels={{}} defaultMeasure="qty"/></div>}
       </> : analysisQ.isLoading ? <div className="p-4"><LoadingState rows={8}/></div> : analysisQ.isError ? <div className="p-4"><ErrorState message={analysisQ.error.message} onRetry={() => analysisQ.refetch()}/></div> : <MonthwiseDimensionTable payload={analysisQ.data} dimension={activeDimension} search={search} setSearch={setSearch} selectedMonths={selectedMonths} embedded includeDiscount={false}/>}
     </section>
+    </div>
   </main>;
 }

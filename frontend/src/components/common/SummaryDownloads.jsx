@@ -10,7 +10,26 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export default function SummaryDownloads({ targetRef, title, dimension, filters, config, disabled, ranking = false, years = [] }) {
+function filterColumns(table, keep) {
+  const occupied = [];
+          Array.from(table.rows).forEach((row, rowIndex) => {
+            let columnIndex = 0;
+            Array.from(row.cells).forEach(cell => {
+              while ((occupied[columnIndex] || 0) > rowIndex) columnIndex++;
+              const span = cell.colSpan;
+              let remaining = 0;
+              for (let i = 0; i < span; i++) {
+                if (keep.has(columnIndex + i)) remaining++;
+                occupied[columnIndex + i] = rowIndex + cell.rowSpan;
+              }
+              columnIndex += span;
+              if (!remaining) cell.remove();
+              else cell.colSpan = remaining;
+            });
+          });
+}
+
+export default function SummaryDownloads({ targetRef, title, dimension, filters, config, disabled, ranking = false, years = [], comparisonLabel, historyLabel = "Historical performance" }) {
   const [chosenYears, setChosenYears] = useState(null);
   const exportYears = chosenYears === null ? years.map(String) : chosenYears.filter(year => years.map(String).includes(year));
   const yearLabel = year => `FY${year}-${String(Number(year) + 1).slice(-2)}`;
@@ -18,7 +37,7 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
   const noYears = !ranking && exportYears.length === 0;
   const [scope, setScope] = useState("comparison");
   const selectedScope = ranking ? "rank" : scope;
-  const scopeLabel = selectedScope === "comparison" ? `${dimension} comparison` : selectedScope === "history" ? "Historical performance" : selectedScope === "rank" ? "Store x Brand Rank" : "Full summary";
+  const scopeLabel = selectedScope === "comparison" ? (comparisonLabel || `${dimension} comparison`) : selectedScope === "history" ? historyLabel : selectedScope === "rank" ? "Store x Brand Rank" : "Full summary";
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const filterText = Object.entries(filters).filter(([, values]) => values.length).map(([key, values]) => {
@@ -63,23 +82,17 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
             }
             column += cell.colSpan;
           });
-          const occupied = [];
-          Array.from(comparison.rows).forEach((row, rowIndex) => {
-            let columnIndex = 0;
-            Array.from(row.cells).forEach(cell => {
-              while ((occupied[columnIndex] || 0) > rowIndex) columnIndex++;
-              const span = cell.colSpan;
-              let remaining = 0;
-              for (let i = 0; i < span; i++) {
-                if (keep.has(columnIndex + i)) remaining++;
-                occupied[columnIndex + i] = rowIndex + cell.rowSpan;
-              }
-              columnIndex += span;
-              if (!remaining) cell.remove();
-              else cell.colSpan = remaining;
-            });
-          });
+          filterColumns(comparison, keep);
         }
+        clone.querySelectorAll('[data-export-month-table] table').forEach(table => {
+          table.dataset.exportSheet = "Monthly performance";
+          const leaves = Array.from(table.tHead.rows).at(-1).cells;
+          const keep = new Set();
+          Array.from(leaves).forEach((cell, index) => {
+            if (!cell.dataset.exportYear || selected.has(cell.dataset.exportYear)) keep.add(index);
+          });
+          filterColumns(table, keep);
+        });
         clone.querySelectorAll('tbody tr[data-export-year]').forEach(row => {
           if (!selected.has(row.dataset.exportYear)) row.remove();
         });
@@ -89,10 +102,11 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
       }
       const searches = Array.from(source.querySelectorAll("input")).map(input => input.value).filter(Boolean);
       if (searches.length) context.textContent += ` | Row search: ${searches.join(", ")}`;
-      clone.querySelectorAll('[role="menu"], input, svg').forEach(node => node.remove());
+      clone.querySelectorAll('[role="menu"], [data-export-ignore], input, svg').forEach(node => node.remove());
       clone.querySelectorAll("*").forEach(node => {
         node.style.position = "static";
         node.style.maxHeight = "none";
+        if (node.tagName === "TABLE") { node.style.minWidth = "0"; node.style.tableLayout = "auto"; }
         node.style.overflow = "visible";
         node.style.textOverflow = "clip";
         node.scrollTop = 0;
@@ -147,8 +161,8 @@ export default function SummaryDownloads({ targetRef, title, dimension, filters,
     <div className="flex flex-wrap items-center gap-2">
       {!ranking && <label className="flex items-center gap-2 text-sm text-text-secondary">Download section
         <select aria-label="Download section" value={scope} onChange={event => { setScope(event.target.value); setError(""); }} disabled={Boolean(working)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-primary">
-          <option value="comparison">{dimension} comparison</option>
-          <option value="history">Historical performance</option>
+          <option value="comparison">{comparisonLabel || `${dimension} comparison`}</option>
+          <option value="history">{historyLabel}</option>
           <option value="full">Full summary</option>
         </select>
       </label>}

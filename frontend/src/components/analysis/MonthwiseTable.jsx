@@ -167,6 +167,7 @@ export default function MonthwiseTable({
         {
           accessorKey: `${m.key}__lfy_${measure}`,
           header: previousFyLabel,
+        meta: { exportYear: Number(fyMatch?.[1]) - 1 },
           size: 130,
           cell: ({ getValue }) => (
             <span className="text-text-secondary">{fmtMeasure(getValue())}</span>
@@ -175,6 +176,7 @@ export default function MonthwiseTable({
         {
           accessorKey: `${m.key}__cfy_${measure}`,
           header: currentFyLabel,
+        meta: { exportYear: Number(fyMatch?.[1]) },
           size: 130,
           cell: ({ getValue }) => {
             const v = getValue();
@@ -188,6 +190,7 @@ export default function MonthwiseTable({
         {
           accessorKey: `${m.key}__growth_pct_${measure}`,
           header: "Growth %",
+        meta: { exportYear: Number(fyMatch?.[1]) },
           size: 96,
           cell: ({ getValue }) => <GrowthCell value={getValue()} />,
         },
@@ -197,6 +200,7 @@ export default function MonthwiseTable({
 const contribCol = {
       accessorKey: contribKey,
       header: "Contribution %",
+        meta: { exportYear: Number(fyMatch?.[1]) },
       size: 150,
       cell: ({ getValue }) => {
         const v = getValue();
@@ -207,6 +211,7 @@ const contribCol = {
     const cumulativeCol = {
       accessorKey: cumulativeKey,
       header: `Cumulative (${currentFyLabel})`,
+        meta: { exportYear: Number(fyMatch?.[1]) },
       size: 220,
       cell: ({ getValue, row }) => {
         const v = getValue();
@@ -251,6 +256,7 @@ const contribCol = {
       {
         accessorKey: "ms_lfy",
         header: previousFyLabel,
+        meta: { exportYear: Number(fyMatch?.[1]) - 1 },
         size: 130,
         cell: ({ getValue }) => (
           <span className="text-text-secondary">{fmtMeasure(getValue())}</span>
@@ -259,6 +265,7 @@ const contribCol = {
       {
         accessorKey: "ms_cfy",
         header: currentFyLabel,
+        meta: { exportYear: Number(fyMatch?.[1]) },
         size: 130,
         cell: ({ getValue }) => {
           const v = getValue();
@@ -272,12 +279,14 @@ const contribCol = {
       {
         accessorKey: "ms_growth",
         header: "Growth %",
+        meta: { exportYear: Number(fyMatch?.[1]) },
         size: 110,
         cell: ({ getValue }) => <GrowthCell value={getValue()} />,
       },
       {
         accessorKey: "ms_contrib_pct",
         header: "Contribution %",
+        meta: { exportYear: Number(fyMatch?.[1]) },
         size: 140,
         cell: ({ getValue }) => {
           const v = getValue();
@@ -288,6 +297,7 @@ const contribCol = {
       {
         accessorKey: cumulativeKey,
         header: `Cumulative (${currentFyLabel})`,
+        meta: { exportYear: Number(fyMatch?.[1]) },
         size: 220,
         cell: ({ getValue, row }) => {
           const v = getValue();
@@ -309,7 +319,7 @@ const contribCol = {
   const isVertical = layout === "rows";
 
   return (
-    <div className="space-y-3">
+    <div data-export-month-table className="space-y-3">
       <div className="flex items-center justify-end flex-wrap gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           {/* Months orientation - vertical (default) or horizontal. */}

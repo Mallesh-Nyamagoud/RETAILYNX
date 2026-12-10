@@ -68,13 +68,13 @@ function HistorySection({ title, headers, rows, type }) {
   return <article className="min-w-0 overflow-hidden rounded-xl border border-border bg-base/40">
     <h3 className="border-b border-border px-4 py-3 text-xs font-bold uppercase tracking-[.12em] text-text-secondary">{title}</h3>
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[460px] table-fixed border-separate border-spacing-0 text-xs">
+      <table data-export-sheet={title} className="w-full min-w-[460px] table-fixed border-separate border-spacing-0 text-xs">
         <colgroup><col style={{ width: "34%" }}/><col style={{ width: "26%" }}/><col style={{ width: "40%" }}/></colgroup>
         <thead className="bg-base text-[10px] font-semibold uppercase tracking-wide text-text-secondary"><tr>{headers.map((header, index) => <th key={header} className={"px-3 py-2.5 " + (index === 0 ? "text-left" : "text-right")}>{header}</th>)}</tr></thead>
         <tbody>{rows.length ? rows.map((row) => {
           const discount = type === "outflow";
           const change = row.change;
-          return <tr key={row.key} className={row.current ? "bg-accent-soft/30" : "bg-surface"}>
+          return <tr key={row.key} data-export-year={row.key.split("-")[1]} className={row.current ? "bg-accent-soft/30" : "bg-surface"}>
             <th scope="row" className="whitespace-nowrap border-t border-border px-3 py-2.5 text-left font-medium text-text-primary">{row.label}</th>
             <td className="whitespace-nowrap border-t border-border px-3 py-2.5 text-right font-semibold tabular-nums text-text-primary">{row.value == null ? "—" : row.formatted}</td>
             <td className={"whitespace-nowrap border-t border-border px-3 py-2.5 text-right font-semibold tabular-nums " + (change == null ? "text-text-muted" : discount ? outflowTone(change) : growthTone(change))}>{discount ? pointChange(change) : change == null ? "—" : (change > 0 ? "+" : "") + change.toFixed(1) + "%"}</td>
@@ -282,13 +282,13 @@ export function MonthwiseDimensionTable({ payload, dimension, search, setSearch,
       <div><label className="sr-only" htmlFor="monthwise-dimension-search">Search {dimensionInfo.search} rows</label><input id="monthwise-dimension-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={"Search " + dimensionInfo.search + " rows"} className="w-56 rounded-lg border border-border bg-base px-3 py-2 text-sm text-text-primary"/></div>
     </header>
     <div className="overflow-auto">
-      <table className="w-full min-w-max border-separate border-spacing-0 text-right text-xs">
+      <table data-export-sheet="Comparison" className="w-full min-w-max border-separate border-spacing-0 text-right text-xs">
         <thead className="sticky top-0 z-30 bg-base text-[10px] font-bold uppercase tracking-wide text-text-secondary">
           <tr>
             <th rowSpan="2" className="sticky left-0 z-40 min-w-[170px] border-b border-r border-border bg-base px-4 py-3 text-left">{header(dimensionInfo.column, "label", "left")}</th>
             {groups.map((group, index) => group.type === "year"
-              ? <th key={"year-" + group.year} colSpan={historyMeasures.length} className={"border-b border-border px-3 py-2.5 text-center " + (group.year === years[0] ? "" : "border-l-2 border-border/70")}>{fyLabel(group.year)}</th>
-              : <th key={"growth-" + index} colSpan={growthMeasures.length} className="border-b border-l-2 border-accent/40 bg-accent-soft/40 px-3 py-2.5 text-center text-accent">GROWTH</th>)}
+              ? <th key={"year-" + group.year} data-export-year={group.year} colSpan={historyMeasures.length} className={"border-b border-border px-3 py-2.5 text-center " + (group.year === years[0] ? "" : "border-l-2 border-border/70")}>{fyLabel(group.year)}</th>
+              : <th key={"growth-" + index} data-export-year={group.year} data-export-base={group.year - 1} colSpan={growthMeasures.length} className="border-b border-l-2 border-accent/40 bg-accent-soft/40 px-3 py-2.5 text-center text-accent">GROWTH</th>)}
           </tr>
           <tr>{groups.flatMap((group) => group.type === "year"
             ? historyMeasures.map((metric) => <th key={group.year + "-" + metric.key} className={"border-b border-border px-3 py-2 text-right " + (group.year === years[0] ? "" : metric === historyMeasures[0] ? "border-l-2 border-border/70" : "")}>{header(metric.label, valueId(group.year, metric.key))}</th>)
@@ -358,16 +358,16 @@ export default function TertiaryMonthwiseTable({ result }) {
 
   return <div className="overflow-hidden rounded-xl border border-border">
     <div className="overflow-x-auto">
-      <table style={{ minWidth: 1500 + historicalYears.length * 520 }} className="w-full border-separate border-spacing-0 text-xs">
+      <table data-export-sheet="Comparison" style={{ minWidth: 1500 + historicalYears.length * 520 }} className="w-full border-separate border-spacing-0 text-xs">
         <thead className="sticky top-0 z-30 bg-base text-[10px] font-bold uppercase tracking-wide text-text-secondary">
           <tr>
             <th rowSpan="2" className="sticky left-0 z-40 w-[144px] min-w-[144px] border-b border-r border-border bg-base px-4 py-3 text-left">{header("MONTH", "month_order", "left")}</th>
-            {historicalYears.map((year) => <th key={year} colSpan={MEASURES.length} className="border-b border-border px-3 py-2.5 text-center">{fyLabel(year)}</th>)}
-            <th colSpan="5" className="border-b border-border px-3 py-2.5 text-center">{fy.last_fy_label || "LAST FY"}</th>
+            {historicalYears.map((year) => <th key={year} data-export-year={year} colSpan={MEASURES.length} className="border-b border-border px-3 py-2.5 text-center">{fyLabel(year)}</th>)}
+            <th data-export-year={currentYear - 1} colSpan="5" className="border-b border-border px-3 py-2.5 text-center">{fy.last_fy_label || "LAST FY"}</th>
             <th rowSpan="2" aria-hidden="true" className="w-6 min-w-6 border-none bg-base p-0"><span className="sr-only">Fiscal year section gap</span></th>
-            <th colSpan="5" className="border-b border-border px-3 py-2.5 text-center">{fy.current_fy_label || "CURRENT FY"}</th>
+            <th data-export-year={currentYear} colSpan="5" className="border-b border-border px-3 py-2.5 text-center">{fy.current_fy_label || "CURRENT FY"}</th>
             <th rowSpan="2" aria-hidden="true" className="w-10 min-w-10 border-none bg-base p-0"><span className="sr-only">Growth section gap</span></th>
-            <th colSpan="3" className="border-b border-l-2 border-accent/40 bg-accent-soft/40 px-3 py-2.5 text-center text-accent">GROWTH</th>
+            <th data-export-year={currentYear} data-export-base={currentYear - 1} colSpan="3" className="border-b border-l-2 border-accent/40 bg-accent-soft/40 px-3 py-2.5 text-center text-accent">GROWTH</th>
           </tr>
           <tr>
             {historicalYears.flatMap((year) => MEASURES.map((measure) => <th key={`fy-${year}-${measure.key}`} className="border-b border-border px-3 py-2 text-right">{header(measure.label, `fy_${year}_${measure.key}`)}</th>))}

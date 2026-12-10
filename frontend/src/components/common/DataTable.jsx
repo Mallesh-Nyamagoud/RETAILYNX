@@ -263,6 +263,7 @@ export default function DataTable({
                   return (
                     <th
                       key={header.id}
+                      data-export-year={header.column.columnDef.meta?.exportYear}
                       colSpan={header.colSpan}
                       onClick={sortable ? header.column.getToggleSortingHandler() : undefined}
                       className={clsx(
